@@ -1,0 +1,2310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>System 2 — DC Servomotor Position Control Sandbox | MDPG-341</title>
+<style>
+  :root {
+    --bg: #F8FAFC;
+    --card: #FFFFFF;
+    --border: #CBD5E1;
+    --border-light: #E2E8F0;
+    --navy: #1F4E79;
+    --navy-dark: #143654;
+    --blue: #00529B;
+    --blue-soft: #EFF6FF;
+    --red: #D93025;
+    --red-soft: #FEF2F2;
+    --emerald: #1E8449;
+    --emerald-soft: #ECFDF5;
+    --amber: #B45309;
+    --amber-soft: #FFFBEB;
+    --text: #0F172A;
+    --muted: #475569;
+    --muted-light: #64748B;
+    --radius: 10px;
+    --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+    overflow-x: hidden;
+  }
+
+  /* Header Bar */
+  header {
+    background: linear-gradient(135deg, var(--navy-dark) 0%, var(--navy) 60%, var(--blue) 100%);
+    color: #FFFFFF;
+    padding: 14px 22px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14);
+    position: sticky;
+    top: 0;
+    z-index: 30;
+  }
+
+  .header-inner {
+    max-width: 1520px;
+    margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .title-block h1 {
+    font-size: 1.18rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  .title-block p {
+    font-size: 0.8rem;
+    color: #CBD5E1;
+    margin-top: 2px;
+  }
+
+  .preset-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .preset-btn {
+    background: rgba(255, 255, 255, 0.14);
+    color: #FFFFFF;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    padding: 6px 11px;
+    border-radius: 6px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .preset-btn:hover {
+    background: rgba(255, 255, 255, 0.26);
+    transform: translateY(-1px);
+  }
+
+  .preset-btn.active {
+    background: #FFFFFF;
+    color: var(--navy);
+    border-color: #FFFFFF;
+  }
+
+  /* Main Layout */
+  .container {
+    max-width: 1520px;
+    margin: 0 auto;
+    padding: 16px 20px 28px;
+    display: grid;
+    grid-template-columns: 330px 1fr;
+    gap: 16px;
+    align-items: start;
+  }
+
+  @media (max-width: 1080px) {
+    .container {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* Cards */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 14px 16px;
+  }
+
+  .card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border-light);
+  }
+
+  .card-title {
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: var(--navy);
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .card-subtitle {
+    font-size: 0.74rem;
+    color: var(--muted-light);
+    font-weight: 500;
+  }
+
+  /* Sidebar Controls */
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    position: sticky;
+    top: 76px;
+  }
+
+  @media (max-width: 1080px) {
+    .sidebar { position: static; }
+  }
+
+  .spec-strip {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    background: #F1F5F9;
+    border: 1px solid var(--border-light);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 0.72rem;
+  }
+
+  .spec-item {
+    display: flex;
+    justify-content: space-between;
+    gap: 4px;
+    color: var(--muted);
+  }
+
+  .spec-item strong {
+    color: var(--navy);
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  }
+
+  .control-group {
+    margin-bottom: 11px;
+  }
+
+  .control-group:last-child { margin-bottom: 0; }
+
+  .control-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 4px;
+    gap: 6px;
+  }
+
+  .control-label {
+    font-size: 0.79rem;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .control-label span.sym {
+    color: var(--navy);
+    font-family: "SFMono-Regular", Consolas, monospace;
+    font-weight: 700;
+  }
+
+  .num-wrap {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .num-input {
+    width: 68px;
+    padding: 2px 5px;
+    font-size: 0.78rem;
+    font-family: "SFMono-Regular", Consolas, monospace;
+    font-weight: 600;
+    color: var(--navy);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    text-align: right;
+    background: #F8FAFC;
+  }
+
+  .num-input:focus {
+    outline: none;
+    border-color: var(--blue);
+    background: #FFFFFF;
+  }
+
+  .unit-tag {
+    font-size: 0.7rem;
+    color: var(--muted-light);
+    min-width: 36px;
+  }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 5px;
+    background: #CBD5E1;
+    border-radius: 999px;
+    outline: none;
+    cursor: pointer;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: var(--blue);
+    border: 2px solid #FFFFFF;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+    cursor: pointer;
+    transition: transform 0.1s;
+  }
+
+  input[type="range"]::-webkit-slider-thumb:hover {
+    transform: scale(1.15);
+    background: var(--navy);
+  }
+
+  .toggle-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 6px;
+  }
+
+  .toggle-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.79rem;
+    font-weight: 500;
+    color: var(--text);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .toggle-item input {
+    width: 15px;
+    height: 15px;
+    accent-color: var(--blue);
+    cursor: pointer;
+  }
+
+  /* Main Workspace */
+  .workspace {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+  }
+
+  /* Physical Animation Panel */
+  .anim-canvas-wrap {
+    width: 100%;
+    height: 295px;
+    position: relative;
+    background: #FAFCFF;
+    border: 1px solid var(--border-light);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  @media (max-width: 640px) {
+    .anim-canvas-wrap { height: 240px; }
+  }
+
+  .anim-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border-light);
+  }
+
+  .btn {
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 0.79rem;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: #FFFFFF;
+    color: var(--navy);
+    transition: all 0.15s;
+  }
+
+  .btn:hover { background: #F1F5F9; }
+
+  .btn-primary {
+    background: var(--navy);
+    color: #FFFFFF;
+    border-color: var(--navy);
+  }
+
+  .btn-primary:hover { background: var(--blue); border-color: var(--blue); }
+
+  .btn-speed.active {
+    background: var(--blue-soft);
+    border-color: var(--blue);
+    color: var(--blue);
+  }
+
+  .scrubber-wrap {
+    flex: 1;
+    min-width: 140px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.76rem;
+    color: var(--muted);
+  }
+
+  .live-readouts {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+    margin-top: 10px;
+  }
+
+  @media (max-width: 760px) {
+    .live-readouts { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  .readout-pill {
+    background: #F8FAFC;
+    border: 1px solid var(--border-light);
+    border-radius: 7px;
+    padding: 6px 9px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .readout-pill span.lbl {
+    font-size: 0.68rem;
+    color: var(--muted-light);
+    font-weight: 600;
+    text-transform: uppercase;
+  }
+
+  .readout-pill span.val {
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--navy);
+    font-family: "SFMono-Regular", Consolas, monospace;
+  }
+
+  /* Two-Column Row for Step + Metrics/Equations */
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    gap: 16px;
+  }
+
+  @media (max-width: 1200px) {
+    .grid-2 { grid-template-columns: 1fr; }
+  }
+
+  .plot-wrap {
+    width: 100%;
+    height: 310px;
+    position: relative;
+  }
+
+  .bode-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .bode-mag-wrap { width: 100%; height: 225px; position: relative; }
+  .bode-phs-wrap { width: 100%; height: 205px; position: relative; }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Badges */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+  }
+
+  .badge-emerald { background: var(--emerald-soft); color: var(--emerald); border: 1px solid #A7F3D0; }
+  .badge-red     { background: var(--red-soft);     color: var(--red);     border: 1px solid #FECACA; }
+  .badge-blue    { background: var(--blue-soft);    color: var(--blue);    border: 1px solid #BFDBFE; }
+  .badge-amber   { background: var(--amber-soft);   color: var(--amber);   border: 1px solid #FDE68A; }
+
+  /* Metrics Grid */
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+
+  .metric-box {
+    background: #F8FAFC;
+    border: 1px solid var(--border-light);
+    border-radius: 8px;
+    padding: 8px 10px;
+  }
+
+  .metric-box .m-label {
+    font-size: 0.7rem;
+    color: var(--muted-light);
+    font-weight: 600;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .metric-box .m-val {
+    font-size: 0.94rem;
+    font-weight: 700;
+    color: var(--navy);
+    font-family: "SFMono-Regular", Consolas, monospace;
+    margin-top: 2px;
+  }
+
+  .safety-strip {
+    margin-top: 10px;
+    padding: 9px 11px;
+    border-radius: 8px;
+    background: #F8FAFC;
+    border: 1px solid var(--border-light);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 0.76rem;
+  }
+
+  .safety-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .safety-row code {
+    font-family: "SFMono-Regular", Consolas, monospace;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  /* Dynamic Equations Card */
+  .eq-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+
+  @media (max-width: 900px) {
+    .eq-grid { grid-template-columns: 1fr; }
+  }
+
+  .eq-box {
+    background: #F8FAFC;
+    border: 1px solid var(--border-light);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+
+  .eq-box h4 {
+    font-size: 0.73rem;
+    text-transform: uppercase;
+    color: var(--muted-light);
+    margin-bottom: 6px;
+    letter-spacing: 0.03em;
+  }
+
+  .eq-math {
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    font-size: 0.78rem;
+    color: var(--navy-dark);
+    white-space: pre-wrap;
+    line-height: 1.55;
+  }
+
+  /* Legend Strip */
+  .legend-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 0.74rem;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .swatch {
+    width: 16px;
+    height: 3px;
+    border-radius: 2px;
+    display: inline-block;
+  }
+
+  .swatch-dash {
+    width: 16px;
+    height: 0;
+    border-top: 2.5px dashed;
+    display: inline-block;
+  }
+
+  .swatch-band {
+    width: 14px;
+    height: 10px;
+    border-radius: 2px;
+    display: inline-block;
+  }
+
+  /* Tooltip */
+  .plot-tooltip {
+    position: absolute;
+    pointer-events: none;
+    background: rgba(15, 23, 42, 0.92);
+    color: #FFFFFF;
+    padding: 6px 9px;
+    border-radius: 6px;
+    font-size: 0.73rem;
+    font-family: "SFMono-Regular", Consolas, monospace;
+    line-height: 1.4;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+    display: none;
+    z-index: 20;
+    white-space: nowrap;
+  }
+
+  footer {
+    text-align: center;
+    font-size: 0.74rem;
+    color: var(--muted-light);
+    padding: 8px 16px 20px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="title-block">
+      <h1>System 2 — DC Servomotor Position Control Sandbox</h1>
+      <p>MDPG-341 System Dynamics &amp; Controls | Cairo University | Ogata Fig. 3-29 &amp; Pittman GM9236S015 (24V, 5.9:1 Spur Gearbox)</p>
+    </div>
+    <div class="preset-bar">
+      <button class="preset-btn active" data-preset="default">Pittman Default</button>
+      <button class="preset-btn" data-preset="highgain">High Gain (Oscillatory)</button>
+      <button class="preset-btn" data-preset="heavyload">Heavy Load (J<sub>L</sub>=0.015)</button>
+      <button class="preset-btn" data-preset="overdamped">High Damping (Overdamped)</button>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <!-- LEFT SIDEBAR: PARAMETERS & TOGGLES -->
+  <aside class="sidebar">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Physical Parameters</div>
+        <span class="card-subtitle">SI Units</span>
+      </div>
+
+      <!-- Fixed Pittman Datasheet Constants -->
+      <div class="spec-strip" title="Fixed Pittman GM9236S015 (DC040B-5) Motor Constants">
+        <div class="spec-item"><span>K<sub>2</sub>=K<sub>3</sub></span><strong>0.0458</strong></div>
+        <div class="spec-item"><span>L<sub>a</sub></span><strong>2.63 mH</strong></div>
+        <div class="spec-item"><span>J<sub>m</sub></span><strong>7.1e-6</strong></div>
+        <div class="spec-item"><span>b<sub>m</sub></span><strong>3.5e-6</strong></div>
+      </div>
+
+      <div style="margin-top: 12px;">
+        <!-- K1 -->
+        <div class="control-group">
+          <div class="control-top">
+            <label class="control-label" for="sl_K1">Amplifier Gain <span class="sym">K<sub>1</sub></span></label>
+            <div class="num-wrap">
+              <input class="num-input" type="number" id="num_K1" min="0.2" max="15.0" step="0.1" value="2.0">
+              <span class="unit-tag">V/V</span>
+            </div>
+          </div>
+          <input type="range" id="sl_K1" min="0.2" max="15.0" step="0.1" value="2.0">
+        </div>
+
+        <!-- JL -->
+        <div class="control-group">
+          <div class="control-top">
+            <label class="control-label" for="sl_JL">Load Disk Inertia <span class="sym">J<sub>L</sub></span></label>
+            <div class="num-wrap">
+              <input class="num-input" type="number" id="num_JL" min="0.0005" max="0.0250" step="0.0005" value="0.0050">
+              <span class="unit-tag">kg·m²</span>
+            </div>
+          </div>
+          <input type="range" id="sl_JL" min="0.0005" max="0.0250" step="0.0005" value="0.0050">
+        </div>
+
+        <!-- bL -->
+        <div class="control-group">
+          <div class="control-top">
+            <label class="control-label" for="sl_bL">Load Damping <span class="sym">b<sub>L</sub></span></label>
+            <div class="num-wrap">
+              <input class="num-input" type="number" id="num_bL" min="0.0000" max="0.0200" step="0.0005" value="0.0020">
+              <span class="unit-tag">N·m·s</span>
+            </div>
+          </div>
+          <input type="range" id="sl_bL" min="0.0000" max="0.0200" step="0.0005" value="0.0020">
+        </div>
+
+        <!-- Ra -->
+        <div class="control-group">
+          <div class="control-top">
+            <label class="control-label" for="sl_Ra">Armature Resistance <span class="sym">R<sub>a</sub></span></label>
+            <div class="num-wrap">
+              <input class="num-input" type="number" id="num_Ra" min="0.50" max="8.00" step="0.05" value="2.49">
+              <span class="unit-tag">&Omega;</span>
+            </div>
+          </div>
+          <input type="range" id="sl_Ra" min="0.50" max="8.00" step="0.05" value="2.49">
+        </div>
+
+        <!-- N -->
+        <div class="control-group">
+          <div class="control-top">
+            <label class="control-label" for="sl_N">Gear Ratio <span class="sym">N = 1/n</span></label>
+            <div class="num-wrap">
+              <input class="num-input" type="number" id="num_N" min="1.0" max="20.0" step="0.1" value="5.9">
+              <span class="unit-tag">: 1</span>
+            </div>
+          </div>
+          <input type="range" id="sl_N" min="1.0" max="20.0" step="0.1" value="5.9">
+        </div>
+
+        <!-- K0 -->
+        <div class="control-group">
+          <div class="control-top">
+            <label class="control-label" for="sl_K0">Potentiometer Gain <span class="sym">K<sub>0</sub></span></label>
+            <div class="num-wrap">
+              <input class="num-input" type="number" id="num_K0" min="0.2" max="5.0" step="0.1" value="1.0">
+              <span class="unit-tag">V/rad</span>
+            </div>
+          </div>
+          <input type="range" id="sl_K0" min="0.2" max="5.0" step="0.1" value="1.0">
+        </div>
+
+        <!-- r0 -->
+        <div class="control-group">
+          <div class="control-top">
+            <label class="control-label" for="sl_r0">Reference Step <span class="sym">r<sub>0</sub></span></label>
+            <div class="num-wrap">
+              <input class="num-input" type="number" id="num_r0" min="0.20" max="3.14" step="0.05" value="1.00">
+              <span class="unit-tag" id="r0_deg_tag">57.3°</span>
+            </div>
+          </div>
+          <input type="range" id="sl_r0" min="0.20" max="3.14" step="0.05" value="1.00">
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Model Overlays</div>
+      </div>
+      <div class="toggle-list">
+        <label class="toggle-item">
+          <input type="checkbox" id="chk_3rd">
+          <span>Overlay 3rd-Order Exact Model (L<sub>a</sub> = 2.63 mH)</span>
+        </label>
+        <label class="toggle-item">
+          <input type="checkbox" id="chk_asymp" checked>
+          <span>Show Asymptotic Bode Approximation</span>
+        </label>
+      </div>
+    </div>
+  </aside>
+
+  <!-- RIGHT MAIN WORKSPACE -->
+  <section class="workspace">
+    <!-- 1. ANIMATED PHYSICAL SYSTEM -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Interactive Physical System Animation</div>
+        <div id="regime_badge_top" class="badge badge-blue">Underdamped</div>
+      </div>
+
+      <div class="anim-canvas-wrap">
+        <canvas id="physCanvas"></canvas>
+      </div>
+
+      <div class="anim-controls">
+        <button class="btn btn-primary" id="btn_play">Pause</button>
+        <button class="btn" id="btn_replay">Replay Step</button>
+        <button class="btn btn-speed" data-speed="0.5">0.5x</button>
+        <button class="btn btn-speed active" data-speed="1">1.0x</button>
+        <div class="scrubber-wrap">
+          <span>t:</span>
+          <input type="range" id="time_scrubber" min="0" max="2.5" step="0.005" value="0">
+          <span id="scrubber_time" style="min-width:48px;font-family:monospace;font-weight:700;color:var(--navy);">0.000s</span>
+        </div>
+      </div>
+
+      <div class="live-readouts">
+        <div class="readout-pill"><span class="lbl">Time t</span><span class="val" id="ro_t">0.000 s</span></div>
+        <div class="readout-pill"><span class="lbl">Load Angle c(t)</span><span class="val" id="ro_c">0.000 rad</span></div>
+        <div class="readout-pill"><span class="lbl">Error e(t)</span><span class="val" id="ro_e">1.000 rad</span></div>
+        <div class="readout-pill"><span class="lbl">Armature e<sub>a</sub>(t)</span><span class="val" id="ro_ea">2.00 V</span></div>
+        <div class="readout-pill"><span class="lbl">Current i<sub>a</sub>(t)</span><span class="val" id="ro_ia">0.803 A</span></div>
+      </div>
+    </div>
+
+    <!-- 2. STEP RESPONSE + METRICS -->
+    <div class="grid-2">
+      <!-- Step Response Plot -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Step Response, c(t)</div>
+          <span class="card-subtitle">Hover for exact values</span>
+        </div>
+        <div class="legend-row">
+          <span class="legend-item"><span class="swatch" style="background:var(--navy);"></span>2nd-Order (L<sub>a</sub>=0)</span>
+          <span class="legend-item" id="leg_3rd_step" style="display:none;"><span class="swatch-dash" style="border-color:var(--emerald);"></span>3rd-Order (L<sub>a</sub>=2.63mH)</span>
+          <span class="legend-item"><span class="swatch-dash" style="border-color:var(--red);"></span>Reference r<sub>0</sub></span>
+          <span class="legend-item"><span class="swatch-band" style="background:#DBEAFE;border:1px solid #93C5FD;"></span>&plusmn;2% Band</span>
+        </div>
+        <div class="plot-wrap">
+          <canvas id="stepCanvas"></canvas>
+          <div class="plot-tooltip" id="stepTooltip"></div>
+        </div>
+      </div>
+
+      <!-- Transient, Steady-State & Safety Metrics -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Dynamic Performance &amp; Safety</div>
+          <span id="la_valid_badge" class="badge badge-emerald">&tau;<sub>m</sub>/&tau;<sub>e</sub> = 158x</span>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-box">
+            <div class="m-label"><span>Natural Freq &omega;<sub>n</sub></span></div>
+            <div class="m-val" id="m_wn">6.4315 rad/s</div>
+          </div>
+          <div class="metric-box">
+            <div class="m-label"><span>Damping Ratio &zeta;</span><span id="m_regime" class="badge badge-blue">Underdamped</span></div>
+            <div class="m-val" id="m_zeta">0.4659</div>
+          </div>
+          <div class="metric-box">
+            <div class="m-label"><span>Rise Time T<sub>r</sub> (10-90%)</span></div>
+            <div class="m-val" id="m_tr">0.2449 s</div>
+          </div>
+          <div class="metric-box">
+            <div class="m-label"><span>Peak Time T<sub>p</sub></span></div>
+            <div class="m-val" id="m_tp">0.553 s</div>
+          </div>
+          <div class="metric-box">
+            <div class="m-label"><span>Overshoot %OS</span></div>
+            <div class="m-val" id="m_os">19.12 %</div>
+          </div>
+          <div class="metric-box">
+            <div class="m-label"><span>Settling Time T<sub>s</sub> (2%)</span></div>
+            <div class="m-val" id="m_ts">1.2892 s</div>
+          </div>
+          <div class="metric-box">
+            <div class="m-label"><span>Closed-Loop Poles</span></div>
+            <div class="m-val" id="m_poles" style="font-size:0.82rem;">-2.997 &plusmn; j5.691</div>
+          </div>
+          <div class="metric-box">
+            <div class="m-label"><span>Steady-State e<sub>ss</sub></span></div>
+            <div class="m-val" id="m_ess">0.0000 rad</div>
+          </div>
+        </div>
+
+        <div class="safety-strip">
+          <div class="safety-row">
+            <span>Peak Voltage e<sub>a</sub>(0) <small style="color:var(--muted-light)">(&le;24 V)</small></span>
+            <div><code id="s_ea">2.00 V</code> <span id="b_ea" class="badge badge-emerald">SAFE</span></div>
+          </div>
+          <div class="safety-row">
+            <span>Peak Current i<sub>a</sub>(0) <small style="color:var(--muted-light)">(&le;9.64 A)</small></span>
+            <div><code id="s_ia">0.803 A</code> <span id="b_ia" class="badge badge-emerald">SAFE</span></div>
+          </div>
+          <div class="safety-row">
+            <span>Peak Load Torque <small style="color:var(--muted-light)">(Cont 0.34 | GB 2.12 N·m)</small></span>
+            <div><code id="s_trq">0.217 N·m</code> <span id="b_trq" class="badge badge-emerald">SAFE</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. LIVE MATHEMATICAL MODEL EQUATIONS -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Live Mathematical Representations (2nd-Order Design Model)</div>
+        <span class="card-subtitle" id="eq_canon_sub">J = 0.005247 | B = 0.031447 | K = 0.21704</span>
+      </div>
+      <div class="eq-grid">
+        <div class="eq-box">
+          <h4>Open-Loop Transfer Function G(s)</h4>
+          <div class="eq-math" id="eq_G"></div>
+        </div>
+        <div class="eq-box">
+          <h4>Closed-Loop Transfer Function T(s)</h4>
+          <div class="eq-math" id="eq_T"></div>
+        </div>
+        <div class="eq-box">
+          <h4>State-Space Model (x<sub>1</sub>=c, x<sub>2</sub>=&#267;)</h4>
+          <div class="eq-math" id="eq_SS"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. INTERACTIVE OPEN-LOOP BODE PLOTS -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Interactive Open-Loop Bode Plots, G(j&omega;)</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <span id="bode_gm_badge" class="badge badge-emerald">GM = &infin;</span>
+          <span id="bode_pm_badge" class="badge badge-blue">PM = 49.00° @ 5.21 rad/s</span>
+        </div>
+      </div>
+      <div class="legend-row">
+        <span class="legend-item"><span class="swatch" style="background:var(--navy);"></span>Exact 2nd-Order G(j&omega;)</span>
+        <span class="legend-item" id="leg_asymp"><span class="swatch-dash" style="border-color:var(--red);"></span>Asymptotic Approximation</span>
+        <span class="legend-item" id="leg_3rd_bode" style="display:none;"><span class="swatch-dash" style="border-color:var(--emerald);"></span>3rd-Order G<sub>3rd</sub>(j&omega;)</span>
+        <span class="legend-item"><span class="swatch-dash" style="border-color:#64748B;"></span>Corner &omega;<sub>b</sub> &amp; Crossover &omega;<sub>gc</sub></span>
+      </div>
+      <div class="bode-stack">
+        <div class="bode-mag-wrap">
+          <canvas id="bodeMagCanvas"></canvas>
+          <div class="plot-tooltip" id="bodeTooltip"></div>
+        </div>
+        <div class="bode-phs-wrap">
+          <canvas id="bodePhsCanvas"></canvas>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  MDPG-341 System Dynamics &amp; Controls — Cairo University | System 2 Interactive Engineering Sandbox (Offline Vanilla HTML5/JS)
+</footer>
+
+<script>
+(function() {
+  'use strict';
+
+  // Fixed Pittman GM9236S015 (DC040B-5 24V) motor constants
+  const MOTOR = {
+    K2: 0.0458,     // Torque constant [N.m/A]
+    K3: 0.0458,     // Back-EMF constant [V.s/rad]
+    Jm: 7.1e-6,     // Rotor inertia [kg.m^2]
+    bm: 3.5e-6,     // Motor viscous damping [N.m.s/rad]
+    La: 2.63e-3,    // Armature inductance [H]
+    V_MAX: 24.0,
+    I_STALL: 9.64,
+    T_CONT: 0.34,
+    T_GB_MAX: 2.12
+  };
+
+  const PRESETS = {
+    default:    { K1: 2.0, JL: 0.0050, bL: 0.0020, Ra: 2.49, N: 5.9, K0: 1.0, r0: 1.00 },
+    highgain:   { K1: 8.0, JL: 0.0050, bL: 0.0020, Ra: 2.49, N: 5.9, K0: 1.0, r0: 1.00 },
+    heavyload:  { K1: 2.0, JL: 0.0150, bL: 0.0020, Ra: 2.49, N: 5.9, K0: 1.0, r0: 1.00 },
+    overdamped: { K1: 0.6, JL: 0.0050, bL: 0.0120, Ra: 2.49, N: 5.9, K0: 1.0, r0: 1.00 }
+  };
+
+  // Current live parameters
+  const state = {
+    K1: 2.0, JL: 0.0050, bL: 0.0020, Ra: 2.49, N: 5.9, K0: 1.0, r0: 1.00,
+    show3rd: false,
+    showAsymp: true
+  };
+
+  // Simulation & animation state
+  let sim = null;
+  let animTime = 0;
+  let isPlaying = true;
+  let speedMult = 1.0;
+  let lastFrameTs = null;
+  let stepHover = null;
+  let bodeHoverW = null;
+
+  // DOM Elements
+  const paramKeys = ['K1', 'JL', 'bL', 'Ra', 'N', 'K0', 'r0'];
+  const physCanvas    = document.getElementById('physCanvas');
+  const stepCanvas    = document.getElementById('stepCanvas');
+  const bodeMagCanvas = document.getElementById('bodeMagCanvas');
+  const bodePhsCanvas = document.getElementById('bodePhsCanvas');
+  const stepTooltip   = document.getElementById('stepTooltip');
+  const bodeTooltip   = document.getElementById('bodeTooltip');
+  const scrubber      = document.getElementById('time_scrubber');
+  const scrubberLbl   = document.getElementById('scrubber_time');
+
+  // HiDPI canvas helper
+  function setupCanvas(canvas) {
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(10, Math.floor(rect.width));
+    const h = Math.max(10, Math.floor(rect.height));
+    if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, w, h };
+  }
+
+  // Exact analytical 2nd-order step response & RK4 3rd-order response
+  function computeSystem() {
+    const { K1, JL, bL, Ra, N, K0, r0 } = state;
+    const { K2, K3, Jm, bm, La } = MOTOR;
+
+    const n = 1 / N;
+    const J0 = Jm + n * n * JL;
+    const b0 = bm + n * n * bL;
+    const b_eff = b0 + (K2 * K3) / Ra;
+
+    const J_eq = J0 / (n * n);
+    const B_eq = b_eff / (n * n);
+    const K_eq = (K0 * K1 * K2) / (n * Ra);
+
+    const a0 = K_eq / J_eq; // wn^2
+    const a1 = B_eq / J_eq; // 2*zeta*wn
+    const wn = Math.sqrt(a0);
+    const zeta = a1 / (2 * wn);
+
+    const tau_e = La / Ra;
+    const tau_m = J0 / b_eff;
+    const tau_ratio = tau_m / tau_e;
+
+    // Poles & regime
+    let regime, wd = 0, polesStr = '';
+    if (zeta < 0.9999) {
+      regime = 'Underdamped';
+      wd = wn * Math.sqrt(1 - zeta * zeta);
+      polesStr = `${(-zeta * wn).toFixed(3)} \u00B1 j${wd.toFixed(3)}`;
+    } else if (Math.abs(zeta - 1) <= 0.0001) {
+      regime = 'Critically Damped';
+      polesStr = `${(-wn).toFixed(3)}, ${(-wn).toFixed(3)}`;
+    } else {
+      regime = 'Overdamped';
+      const sq = Math.sqrt(zeta * zeta - 1);
+      const p1 = -wn * (zeta - sq);
+      const p2 = -wn * (zeta + sq);
+      polesStr = `${p1.toFixed(3)}, ${p2.toFixed(3)}`;
+    }
+
+    // Determine dynamic simulation horizon
+    let tsEst;
+    if (zeta < 0.9999) {
+      tsEst = 4 / (zeta * wn);
+    } else if (Math.abs(zeta - 1) <= 0.0001) {
+      tsEst = 5.8 / wn;
+    } else {
+      const slowPole = wn * (zeta - Math.sqrt(zeta * zeta - 1));
+      tsEst = 4.5 / slowPole;
+    }
+    const tMax = Math.min(10.0, Math.max(2.5, Math.ceil(tsEst * 1.65 * 2) / 2));
+    const dt = 0.001;
+    const numPts = Math.round(tMax / dt) + 1;
+
+    const tArr = new Float64Array(numPts);
+    const c2Arr = new Float64Array(numPts);
+    const v2Arr = new Float64Array(numPts); // dc/dt for animation current calc
+
+    // 2nd-order exact analytical response
+    if (zeta < 0.9999) {
+      const sq = Math.sqrt(1 - zeta * zeta);
+      const wdLocal = wn * sq;
+      const sigma = zeta * wn;
+      const coef = zeta / sq;
+      for (let i = 0; i < numPts; i++) {
+        const t = i * dt;
+        tArr[i] = t;
+        const e = Math.exp(-sigma * t);
+        c2Arr[i] = r0 * (1 - e * (Math.cos(wdLocal * t) + coef * Math.sin(wdLocal * t)));
+        v2Arr[i] = r0 * (wn / sq) * e * Math.sin(wdLocal * t);
+      }
+    } else if (Math.abs(zeta - 1) <= 0.0001) {
+      for (let i = 0; i < numPts; i++) {
+        const t = i * dt;
+        tArr[i] = t;
+        const e = Math.exp(-wn * t);
+        c2Arr[i] = r0 * (1 - e * (1 + wn * t));
+        v2Arr[i] = r0 * wn * wn * t * e;
+      }
+    } else {
+      const sq = Math.sqrt(zeta * zeta - 1);
+      const s1 = -wn * (zeta - sq);
+      const s2 = -wn * (zeta + sq);
+      const denom = s1 - s2;
+      for (let i = 0; i < numPts; i++) {
+        const t = i * dt;
+        tArr[i] = t;
+        const e1 = Math.exp(s1 * t);
+        const e2 = Math.exp(s2 * t);
+        c2Arr[i] = r0 * (1 + (s2 * e1 - s1 * e2) / denom);
+        v2Arr[i] = r0 * (s1 * s2 * (e1 - e2)) / denom;
+      }
+    }
+
+    // 3rd-order exact response via RK4 (dt_sub = 0.0001s)
+    let c3Arr = null;
+    if (state.show3rd) {
+      c3Arr = new Float64Array(numPts);
+      const subSteps = 10;
+      const h = dt / subSteps;
+      let ia = 0, om = 0, c = 0;
+      for (let i = 0; i < numPts; i++) {
+        c3Arr[i] = c;
+        if (i === numPts - 1) break;
+        for (let s = 0; s < subSteps; s++) {
+          // k1
+          const dia1 = (K0 * K1 * (r0 - c) - Ra * ia - K3 * om) / La;
+          const dom1 = (K2 * ia - b0 * om) / J0;
+          const dc1  = n * om;
+          // k2
+          const ia2 = ia + 0.5 * h * dia1;
+          const om2 = om + 0.5 * h * dom1;
+          const c2  = c  + 0.5 * h * dc1;
+          const dia2 = (K0 * K1 * (r0 - c2) - Ra * ia2 - K3 * om2) / La;
+          const dom2 = (K2 * ia2 - b0 * om2) / J0;
+          const dc2  = n * om2;
+          // k3
+          const ia3 = ia + 0.5 * h * dia2;
+          const om3 = om + 0.5 * h * dom2;
+          const c3  = c  + 0.5 * h * dc2;
+          const dia3 = (K0 * K1 * (r0 - c3) - Ra * ia3 - K3 * om3) / La;
+          const dom3 = (K2 * ia3 - b0 * om3) / J0;
+          const dc3  = n * om3;
+          // k4
+          const ia4 = ia + h * dia3;
+          const om4 = om + h * dom3;
+          const c4  = c  + h * dc3;
+          const dia4 = (K0 * K1 * (r0 - c4) - Ra * ia4 - K3 * om4) / La;
+          const dom4 = (K2 * ia4 - b0 * om4) / J0;
+          const dc4  = n * om4;
+
+          ia += (h / 6) * (dia1 + 2 * dia2 + 2 * dia3 + dia4);
+          om += (h / 6) * (dom1 + 2 * dom2 + 2 * dom3 + dom4);
+          c  += (h / 6) * (dc1  + 2 * dc2  + 2 * dc3  + dc4);
+        }
+      }
+    }
+
+    // Exact stepinfo metrics from c2Arr
+    let t10 = null, t90 = null;
+    const y10 = 0.1 * r0, y90 = 0.9 * r0;
+    let cMax = -Infinity, tp = 0;
+
+    for (let i = 0; i < numPts; i++) {
+      const y = c2Arr[i];
+      if (y > cMax) { cMax = y; tp = tArr[i]; }
+      if (t10 === null && y >= y10 && i > 0) {
+        const yPrev = c2Arr[i - 1];
+        t10 = tArr[i - 1] + dt * (y10 - yPrev) / (y - yPrev);
+      }
+      if (t90 === null && y >= y90 && i > 0) {
+        const yPrev = c2Arr[i - 1];
+        t90 = tArr[i - 1] + dt * (y90 - yPrev) / (y - yPrev);
+      }
+    }
+    const Tr = (t10 !== null && t90 !== null) ? (t90 - t10) : NaN;
+    const hasOvershoot = cMax > r0 + 1e-6;
+    const pctOS = hasOvershoot ? ((cMax - r0) / r0) * 100 : 0;
+
+    // Settling time (2% band): last index outside |c - r0| > 0.02 * r0
+    let tsIdx = -1;
+    const tol = 0.02 * r0;
+    for (let i = numPts - 1; i >= 0; i--) {
+      if (Math.abs(c2Arr[i] - r0) > tol) {
+        tsIdx = i;
+        break;
+      }
+    }
+    let Ts = NaN;
+    if (tsIdx >= 0 && tsIdx < numPts - 1) {
+      const e1 = Math.abs(c2Arr[tsIdx] - r0);
+      const e2 = Math.abs(c2Arr[tsIdx + 1] - r0);
+      Ts = tArr[tsIdx] + dt * (e1 - tol) / Math.max(1e-12, e1 - e2);
+    } else if (tsIdx === numPts - 1) {
+      Ts = tMax;
+    }
+
+    // Bode stability margins for open-loop G_2nd(s) = a0 / (s*(s + a1))
+    const w_gc = Math.sqrt((-a1 * a1 + Math.sqrt(a1 * a1 * a1 * a1 + 4 * a0 * a0)) / 2);
+    const PM = 90 - Math.atan2(w_gc, a1) * (180 / Math.PI);
+
+    // Safety check at t = 0+
+    const eaPeak = K0 * K1 * r0;
+    const iaPeak = eaPeak / Ra;
+    const trqPeak = (K2 * iaPeak) / n;
+
+    sim = {
+      n, J0, b0, b_eff, J_eq, B_eq, K_eq, a0, a1, wn, zeta, wd,
+      tau_e, tau_m, tau_ratio, regime, polesStr,
+      tMax, dt, numPts, tArr, c2Arr, v2Arr, c3Arr,
+      Tr, Tp: tp, cMax, hasOvershoot, pctOS, Ts,
+      w_gc, PM, eaPeak, iaPeak, trqPeak
+    };
+
+    scrubber.max = tMax.toFixed(2);
+    if (animTime > tMax) animTime = 0;
+
+    updateUI();
+    drawStepPlot();
+    drawBodePlots();
+    drawPhysicalSystem();
+  }
+
+  function updateUI() {
+    const s = sim;
+    // Regime badge
+    const regClass = s.regime === 'Underdamped' ? 'badge-blue'
+                   : s.regime === 'Critically Damped' ? 'badge-emerald' : 'badge-amber';
+    const topBadge = document.getElementById('regime_badge_top');
+    const mRegime  = document.getElementById('m_regime');
+    topBadge.className = 'badge ' + regClass;
+    topBadge.textContent = s.regime;
+    mRegime.className = 'badge ' + regClass;
+    mRegime.textContent = s.regime;
+
+    // La validity badge
+    const laBadge = document.getElementById('la_valid_badge');
+    const validLa = s.tau_ratio >= 10;
+    laBadge.className = 'badge ' + (validLa ? 'badge-emerald' : 'badge-amber');
+    laBadge.innerHTML = `&tau;<sub>m</sub>/&tau;<sub>e</sub> = ${s.tau_ratio.toFixed(1)}x ${validLa ? '\u2713' : '(!)'}`;
+
+    // Metrics
+    document.getElementById('m_wn').textContent    = `${s.wn.toFixed(4)} rad/s`;
+    document.getElementById('m_zeta').textContent  = `${s.zeta.toFixed(4)}`;
+    document.getElementById('m_tr').textContent    = isNaN(s.Tr) ? 'N/A' : `${s.Tr.toFixed(4)} s`;
+    document.getElementById('m_tp').textContent    = s.hasOvershoot ? `${s.Tp.toFixed(4)} s` : 'N/A';
+    document.getElementById('m_os').textContent    = s.hasOvershoot ? `${s.pctOS.toFixed(2)} %` : '0.00 % (None)';
+    document.getElementById('m_ts').textContent    = isNaN(s.Ts) ? `>${s.tMax.toFixed(1)} s` : `${s.Ts.toFixed(4)} s`;
+    document.getElementById('m_poles').textContent = s.polesStr;
+    document.getElementById('m_ess').textContent   = '0.0000 rad';
+
+    // Safety checks
+    document.getElementById('s_ea').textContent = `${s.eaPeak.toFixed(2)} V`;
+    const bEa = document.getElementById('b_ea');
+    bEa.className = 'badge ' + (s.eaPeak <= MOTOR.V_MAX ? 'badge-emerald' : 'badge-red');
+    bEa.textContent = s.eaPeak <= MOTOR.V_MAX ? 'SAFE' : 'EXCEEDED';
+
+    document.getElementById('s_ia').textContent = `${s.iaPeak.toFixed(3)} A`;
+    const bIa = document.getElementById('b_ia');
+    bIa.className = 'badge ' + (s.iaPeak <= MOTOR.I_STALL ? 'badge-emerald' : 'badge-red');
+    bIa.textContent = s.iaPeak <= MOTOR.I_STALL ? 'SAFE' : 'EXCEEDED';
+
+    document.getElementById('s_trq').textContent = `${s.trqPeak.toFixed(3)} N\u00B7m`;
+    const bTrq = document.getElementById('b_trq');
+    if (s.trqPeak <= MOTOR.T_CONT) {
+      bTrq.className = 'badge badge-emerald';
+      bTrq.textContent = 'SAFE (CONT)';
+    } else if (s.trqPeak <= MOTOR.T_GB_MAX) {
+      bTrq.className = 'badge badge-amber';
+      bTrq.textContent = 'PEAK OK';
+    } else {
+      bTrq.className = 'badge badge-red';
+      bTrq.textContent = 'EXCEEDED';
+    }
+
+    // Equations
+    document.getElementById('eq_canon_sub').textContent =
+      `J = ${s.J_eq.toFixed(6)} | B = ${s.B_eq.toFixed(6)} | K = ${s.K_eq.toFixed(5)}`;
+
+    const Kv = s.a0 / s.a1;
+    document.getElementById('eq_G').textContent =
+      `G(s) = ${s.a0.toFixed(4)} / [ s (s + ${s.a1.toFixed(4)}) ]\n` +
+      `     = ${Kv.toFixed(4)} / [ s (1 + s/${s.a1.toFixed(4)}) ]`;
+
+    document.getElementById('eq_T').textContent =
+      `T(s) = ${s.a0.toFixed(4)} / (s\u00B2 + ${s.a1.toFixed(4)}s + ${s.a0.toFixed(4)})\n` +
+      `     \u03C9n = ${s.wn.toFixed(3)} rad/s,  \u03B6 = ${s.zeta.toFixed(4)}`;
+
+    document.getElementById('eq_SS').textContent =
+      `A = [  0        1      ]   B = [   0    ]\n` +
+      `    [ ${(-s.a0).toFixed(2).padStart(7)}  ${(-s.a1).toFixed(3).padStart(7)} ]       [ ${s.a0.toFixed(2).padStart(6)} ]\n` +
+      `C = [ 1  0 ],  D = [ 0 ]`;
+
+    // Bode badges & legends
+    document.getElementById('bode_pm_badge').textContent =
+      `PM = ${s.PM.toFixed(2)}\u00B0 @ ${s.w_gc.toFixed(2)} rad/s`;
+    document.getElementById('leg_3rd_step').style.display = state.show3rd ? 'inline-flex' : 'none';
+    document.getElementById('leg_3rd_bode').style.display = state.show3rd ? 'inline-flex' : 'none';
+    document.getElementById('leg_asymp').style.display    = state.showAsymp ? 'inline-flex' : 'none';
+  }
+
+  // Sample current animation state at animTime
+  function getSampleAt(t) {
+    const idx = Math.min(sim.numPts - 1, Math.max(0, Math.round(t / sim.dt)));
+    const c = sim.c2Arr[idx];
+    const cDot = sim.v2Arr[idx];
+    const e = state.r0 - c;
+    const ea = state.K0 * state.K1 * e;
+    const omega_m = cDot / sim.n;
+    const ia = (ea - MOTOR.K3 * omega_m) / state.Ra;
+    return { t: sim.tArr[idx], c, cDot, e, ea, ia, theta: c / sim.n };
+  }
+
+  // Draw a crisp gear on canvas
+  function drawGear(ctx, cx, cy, rPitch, teeth, angle, fillCol, strokeCol) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(angle);
+    const rOuter = rPitch + 5;
+    const rInner = rPitch - 4;
+    ctx.beginPath();
+    const step = (Math.PI * 2) / teeth;
+    for (let i = 0; i < teeth; i++) {
+      const a0 = i * step;
+      const a1 = a0 + step * 0.22;
+      const a2 = a0 + step * 0.34;
+      const a3 = a0 + step * 0.66;
+      const a4 = a0 + step * 0.78;
+      if (i === 0) ctx.moveTo(rInner * Math.cos(a0), rInner * Math.sin(a0));
+      else ctx.lineTo(rInner * Math.cos(a0), rInner * Math.sin(a0));
+      ctx.lineTo(rInner * Math.cos(a1), rInner * Math.sin(a1));
+      ctx.lineTo(rOuter * Math.cos(a2), rOuter * Math.sin(a2));
+      ctx.lineTo(rOuter * Math.cos(a3), rOuter * Math.sin(a3));
+      ctx.lineTo(rInner * Math.cos(a4), rInner * Math.sin(a4));
+    }
+    ctx.closePath();
+    ctx.fillStyle = fillCol;
+    ctx.fill();
+    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = strokeCol;
+    ctx.stroke();
+
+    // Inner hub & spoke mark
+    ctx.beginPath();
+    ctx.arc(0, 0, Math.max(5, rPitch * 0.28), 0, Math.PI * 2);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(rInner * 0.78, 0);
+    ctx.strokeStyle = strokeCol;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 1. Draw Animated Physical System
+  function drawPhysicalSystem() {
+    if (!sim) return;
+    const { ctx, w, h } = setupCanvas(physCanvas);
+    ctx.clearRect(0, 0, w, h);
+
+    const smp = getSampleAt(animTime);
+    // Update live readouts
+    document.getElementById('ro_t').textContent  = `${smp.t.toFixed(3)} s`;
+    document.getElementById('ro_c').textContent  = `${smp.c.toFixed(3)} rad`;
+    document.getElementById('ro_e').textContent  = `${smp.e.toFixed(3)} rad`;
+    document.getElementById('ro_ea').textContent = `${smp.ea.toFixed(2)} V`;
+    document.getElementById('ro_ia').textContent = `${smp.ia.toFixed(3)} A`;
+    scrubber.value = smp.t.toFixed(3);
+    scrubberLbl.textContent = `${smp.t.toFixed(3)}s`;
+
+    // Scale coordinates proportionally to canvas width
+    const sx = w / 860;
+    const sy = h / 285;
+    const s = Math.min(sx, sy);
+    const ox = (w - 860 * s) / 2;
+    const oy = (h - 285 * s) / 2;
+
+    ctx.save();
+    ctx.translate(ox, oy);
+    ctx.scale(s, s);
+
+    const midY = 122;
+
+    // --- Feedback shaft line at bottom ---
+    ctx.save();
+    ctx.strokeStyle = '#64748B';
+    ctx.lineWidth = 2.2;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    ctx.moveTo(735, midY + 82);
+    ctx.lineTo(735, 246);
+    ctx.lineTo(175, 246);
+    ctx.lineTo(175, midY + 20);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // Arrowhead into summing junction
+    ctx.fillStyle = '#64748B';
+    ctx.beginPath();
+    ctx.moveTo(175, midY + 18);
+    ctx.lineTo(170, midY + 28);
+    ctx.lineTo(180, midY + 28);
+    ctx.closePath();
+    ctx.fill();
+    ctx.font = '600 11px sans-serif';
+    ctx.fillStyle = '#475569';
+    ctx.textAlign = 'center';
+    ctx.fillText('Unity Position Feedback Shaft  c(t)', 455, 263);
+    ctx.restore();
+
+    // --- 1. Reference Input Potentiometer Dial ---
+    const potX = 72, potY = midY;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(potX, potY, 34, 0, Math.PI * 2);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#1F4E79';
+    ctx.stroke();
+
+    // Zero tick & target pointer (0 rad = pointing right, CCW positive)
+    ctx.beginPath();
+    ctx.moveTo(potX + 24, potY);
+    ctx.lineTo(potX + 34, potY);
+    ctx.strokeStyle = '#94A3B8';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    const rAng = -state.r0;
+    ctx.beginPath();
+    ctx.moveTo(potX, potY);
+    ctx.lineTo(potX + 27 * Math.cos(rAng), potY + 27 * Math.sin(rAng));
+    ctx.strokeStyle = '#D93025';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(potX, potY, 4, 0, Math.PI * 2);
+    ctx.fillStyle = '#1F4E79';
+    ctx.fill();
+
+    ctx.font = '700 11.5px sans-serif';
+    ctx.fillStyle = '#1F4E79';
+    ctx.textAlign = 'center';
+    ctx.fillText('Reference Pot', potX, potY - 44);
+    ctx.font = '600 11px monospace';
+    ctx.fillStyle = '#D93025';
+    ctx.fillText(`r0 = ${state.r0.toFixed(2)} rad`, potX, potY + 52);
+    ctx.restore();
+
+    // Connector Pot -> Summing Junction
+    ctx.strokeStyle = '#1F4E79';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(potX + 34, midY);
+    ctx.lineTo(157, midY);
+    ctx.stroke();
+
+    // --- 2. Error Detector (Summing Junction) ---
+    const sumX = 175, sumY = midY;
+    ctx.beginPath();
+    ctx.arc(sumX, sumY, 17, 0, Math.PI * 2);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#1F4E79';
+    ctx.stroke();
+    ctx.font = '700 13px sans-serif';
+    ctx.fillStyle = '#1F4E79';
+    ctx.textAlign = 'center';
+    ctx.fillText('+', sumX - 7, sumY + 4);
+    ctx.fillText('\u2212', sumX + 1, sumY + 13);
+    ctx.font = '600 10.5px sans-serif';
+    ctx.fillStyle = '#475569';
+    ctx.fillText('Error K0', sumX, sumY - 25);
+
+    // Connector Sum -> Amplifier
+    ctx.beginPath();
+    ctx.moveTo(sumX + 17, midY);
+    ctx.lineTo(222, midY);
+    ctx.stroke();
+
+    // --- 3. Servo Amplifier Block (with live glow proportional to |ea|) ---
+    const ampX = 224, ampY = midY - 26, ampW = 86, ampH = 52;
+    const glowIntensity = Math.min(1, Math.abs(smp.ea) / 12);
+    ctx.save();
+    if (glowIntensity > 0.03) {
+      ctx.shadowColor = smp.ea >= 0 ? 'rgba(0, 82, 155, 0.55)' : 'rgba(217, 48, 37, 0.55)';
+      ctx.shadowBlur = 16 * glowIntensity;
+    }
+    ctx.fillStyle = smp.ea >= 0
+      ? `rgba(0, 82, 155, ${0.08 + 0.18 * glowIntensity})`
+      : `rgba(217, 48, 37, ${0.08 + 0.18 * glowIntensity})`;
+    ctx.strokeStyle = '#00529B';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(ampX, ampY, ampW, ampH, 7);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.font = '700 11.5px sans-serif';
+    ctx.fillStyle = '#1F4E79';
+    ctx.textAlign = 'center';
+    ctx.fillText('Amplifier', ampX + ampW / 2, midY - 4);
+    ctx.font = '700 11px monospace';
+    ctx.fillStyle = '#00529B';
+    ctx.fillText(`K1=${state.K1.toFixed(1)}`, ampX + ampW / 2, midY + 14);
+    ctx.font = '600 10.5px monospace';
+    ctx.fillStyle = '#475569';
+    ctx.fillText(`ea=${smp.ea.toFixed(1)}V`, ampX + ampW / 2, ampY + ampH + 16);
+
+    // Connector Amp -> Motor
+    ctx.strokeStyle = '#00529B';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(ampX + ampW, midY);
+    ctx.lineTo(348, midY);
+    ctx.stroke();
+
+    // --- 4. Pittman DC Motor Body ---
+    const motX = 350, motY = midY - 36, motW = 112, motH = 72;
+    ctx.fillStyle = '#E2E8F0';
+    ctx.strokeStyle = '#1F4E79';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(motX, motY, motW, motH, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    // Motor label
+    ctx.font = '700 11px sans-serif';
+    ctx.fillStyle = '#1F4E79';
+    ctx.textAlign = 'center';
+    ctx.fillText('Pittman DC Motor', motX + motW / 2, motY - 10);
+    ctx.font = '600 10px monospace';
+    ctx.fillStyle = '#334155';
+    ctx.fillText('GM9236S015', motX + motW / 2, motY + 18);
+
+    // Spinning rotor indicator inside motor
+    const rotCx = motX + motW / 2, rotCy = midY + 7;
+    ctx.save();
+    ctx.translate(rotCx, rotCy);
+    ctx.rotate(-smp.theta);
+    ctx.beginPath();
+    ctx.arc(0, 0, 14, 0, Math.PI * 2);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fill();
+    ctx.strokeStyle = '#00529B';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-11, 0); ctx.lineTo(11, 0);
+    ctx.moveTo(0, -11); ctx.lineTo(0, 11);
+    ctx.strokeStyle = '#1F4E79';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+
+    // Armature current bar below motor
+    const barW = 96, barH = 8, barX = motX + 8, barY = motY + motH + 10;
+    ctx.fillStyle = '#E2E8F0';
+    ctx.fillRect(barX, barY, barW, barH);
+    const curFrac = Math.min(1, Math.abs(smp.ia) / 4.0);
+    ctx.fillStyle = smp.ia >= 0 ? '#00529B' : '#D93025';
+    ctx.fillRect(barX, barY, barW * curFrac, barH);
+    ctx.font = '600 10px monospace';
+    ctx.fillStyle = '#475569';
+    ctx.textAlign = 'center';
+    ctx.fillText(`ia = ${smp.ia.toFixed(2)} A`, motX + motW / 2, barY + 21);
+
+    // Motor output shaft to pinion gear
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(motX + motW, midY);
+    ctx.lineTo(506, midY);
+    ctx.stroke();
+
+    // --- 5. Meshing Spur Gear Pair ---
+    const pinX = 524, pinY = midY, pinR = 18;
+    const gearX = 584, gearY = midY, gearR = 40;
+    // Pinion spins at -theta; driven gear spins opposite at +c (or synced mesh)
+    drawGear(ctx, pinX, pinY, pinR, 10, -smp.theta, '#BFDBFE', '#1F4E79');
+    drawGear(ctx, gearX, gearY, gearR, 22, smp.c + 0.14, '#CBD5E1', '#1F4E79');
+
+    ctx.font = '700 11px sans-serif';
+    ctx.fillStyle = '#1F4E79';
+    ctx.textAlign = 'center';
+    ctx.fillText(`Spur Gearbox (${state.N.toFixed(1)}:1)`, 558, midY - 52);
+
+    // Shaft from output gear to Aluminum Load Disk
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(gearX + gearR + 4, midY);
+    ctx.lineTo(665, midY);
+    ctx.stroke();
+
+    // --- 6. Aluminum Load Disk / Flywheel with Protractor ---
+    const diskX = 735, diskY = midY, diskR = 68;
+
+    // Outer protractor ring
+    ctx.beginPath();
+    ctx.arc(diskX, diskY, diskR + 10, 0, Math.PI * 2);
+    ctx.strokeStyle = '#CBD5E1';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Protractor degree ticks (every 30 deg)
+    for (let deg = 0; deg < 360; deg += 30) {
+      const a = -deg * Math.PI / 180;
+      const r1 = diskR + 5, r2 = diskR + 11;
+      ctx.beginPath();
+      ctx.moveTo(diskX + r1 * Math.cos(a), diskY + r1 * Math.sin(a));
+      ctx.lineTo(diskX + r2 * Math.cos(a), diskY + r2 * Math.sin(a));
+      ctx.strokeStyle = deg === 0 ? '#1F4E79' : '#94A3B8';
+      ctx.lineWidth = deg % 90 === 0 ? 1.8 : 1;
+      ctx.stroke();
+    }
+
+    // Aluminum disk body
+    const grad = ctx.createRadialGradient(diskX - 16, diskY - 16, 8, diskX, diskY, diskR);
+    grad.addColorStop(0, '#F8FAFC');
+    grad.addColorStop(0.7, '#E2E8F0');
+    grad.addColorStop(1, '#CBD5E1');
+    ctx.beginPath();
+    ctx.arc(diskX, diskY, diskR, 0, Math.PI * 2);
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#475569';
+    ctx.stroke();
+
+    // Angle sweep arc from 0 to c(t)
+    if (Math.abs(smp.c) > 0.005) {
+      ctx.beginPath();
+      ctx.moveTo(diskX, diskY);
+      ctx.arc(diskX, diskY, diskR - 6, 0, -smp.c, smp.c > 0);
+      ctx.closePath();
+      ctx.fillStyle = smp.c > state.r0 ? 'rgba(217, 48, 37, 0.14)' : 'rgba(0, 82, 155, 0.14)';
+      ctx.fill();
+    }
+
+    // Dashed red Target Reference marker at r0
+    ctx.save();
+    ctx.setLineDash([5, 4]);
+    ctx.strokeStyle = '#D93025';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(diskX, diskY);
+    ctx.lineTo(diskX + (diskR + 8) * Math.cos(-state.r0), diskY + (diskR + 8) * Math.sin(-state.r0));
+    ctx.stroke();
+    ctx.restore();
+
+    // Solid navy Rotating Pointer at c(t)
+    const cAng = -smp.c;
+    ctx.strokeStyle = '#1F4E79';
+    ctx.lineWidth = 3.6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(diskX, diskY);
+    ctx.lineTo(diskX + (diskR - 4) * Math.cos(cAng), diskY + (diskR - 4) * Math.sin(cAng));
+    ctx.stroke();
+
+    // Pointer tip dot
+    ctx.beginPath();
+    ctx.arc(diskX + (diskR - 6) * Math.cos(cAng), diskY + (diskR - 6) * Math.sin(cAng), 4.5, 0, Math.PI * 2);
+    ctx.fillStyle = '#00529B';
+    ctx.fill();
+
+    // Center hub
+    ctx.beginPath();
+    ctx.arc(diskX, diskY, 7, 0, Math.PI * 2);
+    ctx.fillStyle = '#1F4E79';
+    ctx.fill();
+
+    ctx.font = '700 11.5px sans-serif';
+    ctx.fillStyle = '#1F4E79';
+    ctx.textAlign = 'center';
+    ctx.fillText('Aluminum Load Disk', diskX, diskY - diskR - 18);
+    ctx.font = '700 11px monospace';
+    ctx.fillStyle = '#00529B';
+    ctx.fillText(`c = ${(smp.c * 180 / Math.PI).toFixed(1)}\u00B0`, diskX, diskY + diskR + 25);
+
+    ctx.restore();
+  }
+
+  // 2. Draw Unit-Step Response Plot
+  function drawStepPlot() {
+    if (!sim) return;
+    const { ctx, w, h } = setupCanvas(stepCanvas);
+    ctx.clearRect(0, 0, w, h);
+
+    const pad = { l: 54, r: 18, t: 16, b: 38 };
+    const pw = w - pad.l - pad.r;
+    const ph = h - pad.t - pad.b;
+
+    const yMax = Math.max(state.r0 * 1.38, sim.cMax * 1.12);
+    const xMap = t => pad.l + (t / sim.tMax) * pw;
+    const yMap = y => pad.t + ph - (y / yMax) * ph;
+
+    // Gridlines
+    ctx.strokeStyle = '#E2E8F0';
+    ctx.lineWidth = 1;
+    const xTicks = 5;
+    for (let i = 0; i <= xTicks; i++) {
+      const tx = (sim.tMax / xTicks) * i;
+      const px = xMap(tx);
+      ctx.beginPath(); ctx.moveTo(px, pad.t); ctx.lineTo(px, pad.t + ph); ctx.stroke();
+      ctx.fillStyle = '#64748B';
+      ctx.font = '11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(tx.toFixed(1), px, pad.t + ph + 16);
+    }
+
+    const yTicks = 5;
+    for (let i = 0; i <= yTicks; i++) {
+      const ty = (yMax / yTicks) * i;
+      const py = yMap(ty);
+      ctx.beginPath(); ctx.moveTo(pad.l, py); ctx.lineTo(pad.l + pw, py); ctx.stroke();
+      ctx.fillStyle = '#64748B';
+      ctx.font = '11px sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(ty.toFixed(2), pad.l - 7, py + 4);
+    }
+
+    // +/- 2% Settling Band
+    const yHi = yMap(state.r0 * 1.02);
+    const yLo = yMap(state.r0 * 0.98);
+    ctx.fillStyle = 'rgba(219, 234, 254, 0.72)';
+    ctx.fillRect(pad.l, yHi, pw, yLo - yHi);
+
+    // Reference Line at r0
+    ctx.save();
+    ctx.setLineDash([6, 4]);
+    ctx.strokeStyle = '#D93025';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(pad.l, yMap(state.r0));
+    ctx.lineTo(pad.l + pw, yMap(state.r0));
+    ctx.stroke();
+    ctx.restore();
+
+    // Vertical marker for Ts
+    if (!isNaN(sim.Ts) && sim.Ts < sim.tMax) {
+      const tsX = xMap(sim.Ts);
+      ctx.save();
+      ctx.setLineDash([3, 3]);
+      ctx.strokeStyle = '#1E8449';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(tsX, pad.t); ctx.lineTo(tsX, pad.t + ph); ctx.stroke();
+      ctx.fillStyle = '#1E8449';
+      ctx.font = '700 10.5px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(`Ts=${sim.Ts.toFixed(2)}s`, Math.min(tsX + 4, pad.l + pw - 62), pad.t + 14);
+      ctx.restore();
+    }
+
+    // Vertical marker for Tp
+    if (sim.hasOvershoot) {
+      const tpX = xMap(sim.Tp);
+      ctx.save();
+      ctx.setLineDash([3, 3]);
+      ctx.strokeStyle = '#64748B';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.moveTo(tpX, yMap(sim.cMax)); ctx.lineTo(tpX, pad.t + ph); ctx.stroke();
+      ctx.restore();
+    }
+
+    // 2nd-Order Curve
+    ctx.beginPath();
+    const stride = Math.max(1, Math.floor(sim.numPts / 600));
+    for (let i = 0; i < sim.numPts; i += stride) {
+      const px = xMap(sim.tArr[i]);
+      const py = yMap(sim.c2Arr[i]);
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.lineTo(xMap(sim.tArr[sim.numPts - 1]), yMap(sim.c2Arr[sim.numPts - 1]));
+    ctx.strokeStyle = '#1F4E79';
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+
+    // Optional 3rd-Order Curve
+    if (state.show3rd && sim.c3Arr) {
+      ctx.save();
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      for (let i = 0; i < sim.numPts; i += stride) {
+        const px = xMap(sim.tArr[i]);
+        const py = yMap(sim.c3Arr[i]);
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.strokeStyle = '#1E8449';
+      ctx.lineWidth = 2.1;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Peak Dot
+    if (sim.hasOvershoot) {
+      const px = xMap(sim.Tp), py = yMap(sim.cMax);
+      ctx.beginPath();
+      ctx.arc(px, py, 5, 0, Math.PI * 2);
+      ctx.fillStyle = '#FACC15';
+      ctx.fill();
+      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = '#1F4E79';
+      ctx.stroke();
+    }
+
+    // Live animated moving dot synchronized with physical animation
+    const cur = getSampleAt(animTime);
+    const curX = xMap(cur.t), curY = yMap(cur.c);
+    ctx.beginPath();
+    ctx.arc(curX, curY, 6, 0, Math.PI * 2);
+    ctx.fillStyle = '#00529B';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.stroke();
+
+    // Hover crosshair
+    if (stepHover !== null) {
+      const hx = xMap(stepHover.t);
+      const hy = yMap(stepHover.c);
+      ctx.save();
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.35)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(hx, pad.t); ctx.lineTo(hx, pad.t + ph); ctx.stroke();
+      ctx.beginPath(); ctx.arc(hx, hy, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#D93025'; ctx.fill();
+      ctx.restore();
+    }
+
+    // Axes border & labels
+    ctx.strokeStyle = '#94A3B8';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(pad.l, pad.t, pw, ph);
+
+    ctx.fillStyle = '#1E293B';
+    ctx.font = '700 11.5px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Time, t [s]', pad.l + pw / 2, h - 6);
+
+    ctx.save();
+    ctx.translate(15, pad.t + ph / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillText('Load Angle, c(t) [rad]', 0, 0);
+    ctx.restore();
+  }
+
+  // Bode helper: evaluate G_2nd(jw) and G_3rd(jw)
+  function evalBode(w) {
+    const { a0, a1, n, J0, b0 } = sim;
+    const { K2, K3, La } = MOTOR;
+    const { K0, K1, Ra } = state;
+
+    const mag2 = a0 / (w * Math.sqrt(w * w + a1 * a1));
+    const mag2dB = 20 * Math.log10(mag2);
+    const phs2 = -90 - Math.atan2(w, a1) * (180 / Math.PI);
+
+    // Asymptotic
+    const wb = a1;
+    const Kv = a0 / a1;
+    let magAsymp = w <= wb
+      ? 20 * Math.log10(Kv / w)
+      : 20 * Math.log10(Kv / wb) - 40 * Math.log10(w / wb);
+    let phsAsymp;
+    if (w <= 0.1 * wb) phsAsymp = -90;
+    else if (w >= 10 * wb) phsAsymp = -180;
+    else phsAsymp = -90 - 45 * Math.log10(w / (0.1 * wb));
+
+    // 3rd-order
+    let mag3dB = null, phs3 = null;
+    if (state.show3rd) {
+      const reD = Ra * b0 + K2 * K3 - La * J0 * w * w;
+      const imD = w * (La * b0 + Ra * J0);
+      const absD = Math.sqrt(reD * reD + imD * imD);
+      const mag3 = (K0 * K1 * K2 * n) / (w * absD);
+      mag3dB = 20 * Math.log10(mag3);
+      let angD = Math.atan2(imD, reD) * (180 / Math.PI);
+      if (angD < 0) angD += 360;
+      phs3 = -90 - angD;
+    }
+
+    return { mag2dB, phs2, magAsymp, phsAsymp, mag3dB, phs3 };
+  }
+
+  // 3. Draw Stacked Bode Magnitude & Phase Plots
+  function drawBodePlots() {
+    if (!sim) return;
+    const wMin = 0.1, wMax = 1000;
+    const logMin = Math.log10(wMin), logMax = Math.log10(wMax);
+    const pad = { l: 56, r: 20, t: 14, b: 34 };
+
+    const drawLogGridX = (ctx, pw, ph, showLabels, h) => {
+      for (let dec = -1; dec <= 3; dec++) {
+        for (let m = 1; m <= 9; m++) {
+          const wv = m * Math.pow(10, dec);
+          if (wv < wMin || wv > wMax) continue;
+          const px = pad.l + ((Math.log10(wv) - logMin) / (logMax - logMin)) * pw;
+          ctx.strokeStyle = m === 1 ? '#CBD5E1' : '#F1F5F9';
+          ctx.lineWidth = m === 1 ? 1.1 : 0.8;
+          ctx.beginPath(); ctx.moveTo(px, pad.t); ctx.lineTo(px, pad.t + ph); ctx.stroke();
+          if (m === 1 && showLabels) {
+            ctx.fillStyle = '#64748B';
+            ctx.font = '11px sans-serif';
+            ctx.textAlign = 'center';
+            const lbl = dec === -1 ? '0.1' : dec === 0 ? '1' : dec === 1 ? '10' : dec === 2 ? '100' : '1000';
+            ctx.fillText(lbl, px, pad.t + ph + 15);
+          }
+        }
+      }
+      if (showLabels) {
+        ctx.fillStyle = '#1E293B';
+        ctx.font = '700 11.5px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Frequency, \u03C9 [rad/s] (log scale)', pad.l + pw / 2, h - 4);
+      }
+    };
+
+    // --- MAGNITUDE PLOT ---
+    {
+      const { ctx, w, h } = setupCanvas(bodeMagCanvas);
+      ctx.clearRect(0, 0, w, h);
+      const pw = w - pad.l - pad.r;
+      const ph = h - pad.t - 22;
+      const yMin = -80, yMax = 60;
+      const xMap = wv => pad.l + ((Math.log10(wv) - logMin) / (logMax - logMin)) * pw;
+      const yMap = db => pad.t + ph - ((db - yMin) / (yMax - yMin)) * ph;
+
+      drawLogGridX(ctx, pw, ph, false, h);
+
+      // Horizontal dB grid
+      for (let db = -80; db <= 60; db += 20) {
+        const py = yMap(db);
+        ctx.strokeStyle = db === 0 ? '#64748B' : '#E2E8F0';
+        ctx.lineWidth = db === 0 ? 1.3 : 1;
+        ctx.save();
+        if (db === 0) ctx.setLineDash([5, 4]);
+        ctx.beginPath(); ctx.moveTo(pad.l, py); ctx.lineTo(pad.l + pw, py); ctx.stroke();
+        ctx.restore();
+        ctx.fillStyle = '#64748B';
+        ctx.font = '11px sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText(`${db}`, pad.l - 7, py + 4);
+      }
+
+      // Corner frequency wb = a1 vertical guide
+      if (sim.a1 >= wMin && sim.a1 <= wMax) {
+        const bx = xMap(sim.a1);
+        ctx.save();
+        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = '#94A3B8';
+        ctx.beginPath(); ctx.moveTo(bx, pad.t); ctx.lineTo(bx, pad.t + ph); ctx.stroke();
+        ctx.fillStyle = '#475569';
+        ctx.font = '600 10px sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(`\u03C9b=${sim.a1.toFixed(2)}`, bx + 4, pad.t + 13);
+        ctx.restore();
+      }
+
+      // Clip curves inside plot box
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(pad.l, pad.t, pw, ph);
+      ctx.clip();
+
+      const Npts = 320;
+      // Asymptotic curve
+      if (state.showAsymp) {
+        ctx.save();
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        for (let i = 0; i <= Npts; i++) {
+          const wv = Math.pow(10, logMin + (i / Npts) * (logMax - logMin));
+          const px = xMap(wv), py = yMap(evalBode(wv).magAsymp);
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.strokeStyle = '#D93025';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Exact 2nd-order magnitude
+      ctx.beginPath();
+      for (let i = 0; i <= Npts; i++) {
+        const wv = Math.pow(10, logMin + (i / Npts) * (logMax - logMin));
+        const px = xMap(wv), py = yMap(evalBode(wv).mag2dB);
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.strokeStyle = '#1F4E79';
+      ctx.lineWidth = 2.3;
+      ctx.stroke();
+
+      // Optional 3rd-order magnitude
+      if (state.show3rd) {
+        ctx.save();
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        for (let i = 0; i <= Npts; i++) {
+          const wv = Math.pow(10, logMin + (i / Npts) * (logMax - logMin));
+          const px = xMap(wv), py = yMap(evalBode(wv).mag3dB);
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.strokeStyle = '#1E8449';
+        ctx.lineWidth = 2.0;
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+
+      // Gain Crossover marker w_gc
+      if (sim.w_gc >= wMin && sim.w_gc <= wMax) {
+        const gx = xMap(sim.w_gc), gy = yMap(0);
+        ctx.beginPath(); ctx.arc(gx, gy, 5, 0, Math.PI * 2);
+        ctx.fillStyle = '#D93025'; ctx.fill();
+        ctx.fillStyle = '#D93025';
+        ctx.font = '700 10.5px sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(`\u03C9gc=${sim.w_gc.toFixed(2)} rad/s`, gx + 7, gy - 6);
+      }
+
+      // Hover crosshair
+      if (bodeHoverW !== null) {
+        const hx = xMap(bodeHoverW);
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.35)';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(hx, pad.t); ctx.lineTo(hx, pad.t + ph); ctx.stroke();
+      }
+
+      ctx.strokeStyle = '#94A3B8';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(pad.l, pad.t, pw, ph);
+
+      ctx.save();
+      ctx.translate(15, pad.t + ph / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillStyle = '#1E293B';
+      ctx.font = '700 11.5px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Magnitude [dB]', 0, 0);
+      ctx.restore();
+    }
+
+    // --- PHASE PLOT ---
+    {
+      const { ctx, w, h } = setupCanvas(bodePhsCanvas);
+      ctx.clearRect(0, 0, w, h);
+      const pw = w - pad.l - pad.r;
+      const ph = h - pad.t - pad.b;
+      const yMin = state.show3rd ? -240 : -195;
+      const yMax = -80;
+      const xMap = wv => pad.l + ((Math.log10(wv) - logMin) / (logMax - logMin)) * pw;
+      const yMap = deg => pad.t + ph - ((deg - yMin) / (yMax - yMin)) * ph;
+
+      drawLogGridX(ctx, pw, ph, true, h);
+
+      // Horizontal phase grid
+      for (let deg = -240; deg <= -90; deg += 30) {
+        if (deg < yMin || deg > yMax) continue;
+        const py = yMap(deg);
+        ctx.strokeStyle = deg === -180 ? '#64748B' : '#E2E8F0';
+        ctx.lineWidth = deg === -180 ? 1.3 : 1;
+        ctx.save();
+        if (deg === -180) ctx.setLineDash([5, 4]);
+        ctx.beginPath(); ctx.moveTo(pad.l, py); ctx.lineTo(pad.l + pw, py); ctx.stroke();
+        ctx.restore();
+        ctx.fillStyle = '#64748B';
+        ctx.font = '11px sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText(`${deg}\u00B0`, pad.l - 7, py + 4);
+      }
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(pad.l, pad.t, pw, ph);
+      ctx.clip();
+
+      const Npts = 320;
+      // Asymptotic phase
+      if (state.showAsymp) {
+        ctx.save();
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        for (let i = 0; i <= Npts; i++) {
+          const wv = Math.pow(10, logMin + (i / Npts) * (logMax - logMin));
+          const px = xMap(wv), py = yMap(evalBode(wv).phsAsymp);
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.strokeStyle = '#D93025';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Exact 2nd-order phase
+      ctx.beginPath();
+      for (let i = 0; i <= Npts; i++) {
+        const wv = Math.pow(10, logMin + (i / Npts) * (logMax - logMin));
+        const px = xMap(wv), py = yMap(evalBode(wv).phs2);
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.strokeStyle = '#1F4E79';
+      ctx.lineWidth = 2.3;
+      ctx.stroke();
+
+      // Optional 3rd-order phase
+      if (state.show3rd) {
+        ctx.save();
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        for (let i = 0; i <= Npts; i++) {
+          const wv = Math.pow(10, logMin + (i / Npts) * (logMax - logMin));
+          const px = xMap(wv), py = yMap(evalBode(wv).phs3);
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.strokeStyle = '#1E8449';
+        ctx.lineWidth = 2.0;
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+
+      // Vertical Phase Margin Arrow at w_gc
+      if (sim.w_gc >= wMin && sim.w_gc <= wMax) {
+        const gx = xMap(sim.w_gc);
+        const y180 = yMap(-180);
+        const yPhs = yMap(sim.PM - 180);
+        ctx.strokeStyle = '#D93025';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.moveTo(gx, y180); ctx.lineTo(gx, yPhs); ctx.stroke();
+
+        ctx.beginPath(); ctx.arc(gx, yPhs, 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#D93025'; ctx.fill();
+
+        ctx.fillStyle = '#D93025';
+        ctx.font = '700 10.5px sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText(`PM = ${sim.PM.toFixed(1)}\u00B0`, gx - 7, (y180 + yPhs) / 2 + 4);
+      }
+
+      // Hover crosshair
+      if (bodeHoverW !== null) {
+        const hx = xMap(bodeHoverW);
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.35)';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(hx, pad.t); ctx.lineTo(hx, pad.t + ph); ctx.stroke();
+      }
+
+      ctx.strokeStyle = '#94A3B8';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(pad.l, pad.t, pw, ph);
+
+      ctx.save();
+      ctx.translate(15, pad.t + ph / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillStyle = '#1E293B';
+      ctx.font = '700 11.5px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Phase [deg]', 0, 0);
+      ctx.restore();
+    }
+  }
+
+  // Animation loop
+  function tick(ts) {
+    if (lastFrameTs === null) lastFrameTs = ts;
+    const dtReal = Math.min(0.05, (ts - lastFrameTs) / 1000);
+    lastFrameTs = ts;
+
+    if (isPlaying && sim) {
+      animTime += dtReal * speedMult;
+      if (animTime > sim.tMax) {
+        animTime = 0; // loop smoothly
+      }
+      drawPhysicalSystem();
+      drawStepPlot();
+    }
+    requestAnimationFrame(tick);
+  }
+
+  // Bind sliders and numeric inputs
+  function syncInputsFromState() {
+    paramKeys.forEach(k => {
+      const sl  = document.getElementById('sl_' + k);
+      const num = document.getElementById('num_' + k);
+      const decimals = (k === 'JL' || k === 'bL') ? 4 : (k === 'Ra' || k === 'r0') ? 2 : 1;
+      sl.value  = state[k];
+      num.value = state[k].toFixed(decimals);
+    });
+    document.getElementById('r0_deg_tag').textContent = `${(state.r0 * 180 / Math.PI).toFixed(1)}\u00B0`;
+  }
+
+  paramKeys.forEach(k => {
+    const sl  = document.getElementById('sl_' + k);
+    const num = document.getElementById('num_' + k);
+    const onChange = (val) => {
+      const v = parseFloat(val);
+      if (isNaN(v)) return;
+      const min = parseFloat(sl.min), max = parseFloat(sl.max);
+      state[k] = Math.min(max, Math.max(min, v));
+      syncInputsFromState();
+      document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+      computeSystem();
+    };
+    sl.addEventListener('input', e => onChange(e.target.value));
+    num.addEventListener('change', e => onChange(e.target.value));
+  });
+
+  // Preset buttons
+  document.querySelectorAll('.preset-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const p = PRESETS[btn.dataset.preset];
+      if (!p) return;
+      Object.assign(state, p);
+      syncInputsFromState();
+      document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      animTime = 0;
+      computeSystem();
+    });
+  });
+
+  // Model checkboxes
+  document.getElementById('chk_3rd').addEventListener('change', e => {
+    state.show3rd = e.target.checked;
+    computeSystem();
+  });
+  document.getElementById('chk_asymp').addEventListener('change', e => {
+    state.showAsymp = e.target.checked;
+    updateUI();
+    drawBodePlots();
+  });
+
+  // Animation controls
+  const btnPlay = document.getElementById('btn_play');
+  btnPlay.addEventListener('click', () => {
+    isPlaying = !isPlaying;
+    btnPlay.textContent = isPlaying ? 'Pause' : 'Play';
+  });
+
+  document.getElementById('btn_replay').addEventListener('click', () => {
+    animTime = 0;
+    isPlaying = true;
+    btnPlay.textContent = 'Pause';
+    drawPhysicalSystem();
+    drawStepPlot();
+  });
+
+  document.querySelectorAll('.btn-speed').forEach(btn => {
+    btn.addEventListener('click', () => {
+      speedMult = parseFloat(btn.dataset.speed);
+      document.querySelectorAll('.btn-speed').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    });
+  });
+
+  scrubber.addEventListener('input', e => {
+    animTime = parseFloat(e.target.value);
+    isPlaying = false;
+    btnPlay.textContent = 'Play';
+    drawPhysicalSystem();
+    drawStepPlot();
+  });
+
+  // Interactive Hover Tooltips — Step Plot
+  stepCanvas.addEventListener('mousemove', e => {
+    if (!sim) return;
+    const rect = stepCanvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const padL = 54, padR = 18;
+    const pw = rect.width - padL - padR;
+    if (mx < padL || mx > rect.width - padR) {
+      stepHover = null;
+      stepTooltip.style.display = 'none';
+      drawStepPlot();
+      return;
+    }
+    const t = ((mx - padL) / pw) * sim.tMax;
+    const smp = getSampleAt(t);
+    stepHover = smp;
+    stepTooltip.innerHTML =
+      `t = ${smp.t.toFixed(3)} s<br>c(t) = ${smp.c.toFixed(4)} rad<br>e(t) = ${smp.e.toFixed(4)} rad`;
+    stepTooltip.style.display = 'block';
+    stepTooltip.style.left = `${Math.min(rect.width - 145, mx + 12)}px`;
+    stepTooltip.style.top  = `${Math.max(8, e.clientY - rect.top - 52)}px`;
+    drawStepPlot();
+  });
+
+  stepCanvas.addEventListener('mouseleave', () => {
+    stepHover = null;
+    stepTooltip.style.display = 'none';
+    drawStepPlot();
+  });
+
+  // Interactive Hover Tooltips — Bode Plots (synced)
+  function handleBodeMove(e, canvas) {
+    if (!sim) return;
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const padL = 56, padR = 20;
+    const pw = rect.width - padL - padR;
+    if (mx < padL || mx > rect.width - padR) {
+      bodeHoverW = null;
+      bodeTooltip.style.display = 'none';
+      drawBodePlots();
+      return;
+    }
+    const frac = (mx - padL) / pw;
+    const wv = Math.pow(10, -1 + frac * 4);
+    bodeHoverW = wv;
+    const b = evalBode(wv);
+    bodeTooltip.innerHTML =
+      `\u03C9 = ${wv.toFixed(2)} rad/s<br>|G| = ${b.mag2dB.toFixed(2)} dB<br>\u2220G = ${b.phs2.toFixed(1)}\u00B0`;
+    bodeTooltip.style.display = 'block';
+    bodeTooltip.style.left = `${Math.min(rect.width - 145, mx + 12)}px`;
+    bodeTooltip.style.top  = `16px`;
+    drawBodePlots();
+  }
+
+  [bodeMagCanvas, bodePhsCanvas].forEach(c => {
+    c.addEventListener('mousemove', e => handleBodeMove(e, c));
+    c.addEventListener('mouseleave', () => {
+      bodeHoverW = null;
+      bodeTooltip.style.display = 'none';
+      drawBodePlots();
+    });
+  });
+
+  // Responsive redraw
+  window.addEventListener('resize', () => {
+    if (!sim) return;
+    drawPhysicalSystem();
+    drawStepPlot();
+    drawBodePlots();
+  });
+
+  // Initialize
+  window.onload = function() {
+    syncInputsFromState();
+    computeSystem();
+    requestAnimationFrame(tick);
+  };
+})();
+</script>
+</body>
+</html>
